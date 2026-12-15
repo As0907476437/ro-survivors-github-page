@@ -1,0 +1,2 @@
+/* 全裝飾品 MOD：全部外觀裝飾品直接解鎖。關閉：?nomod=cosmetics */
+ROMODS.register({"id": "cosmetics", "name": "全裝飾品", "version": "1", "data": {"main": [["function oC(a=wa()){const e=Jv(),t=Object.values(_a).filter(s=>s.kills&&!e.has(s.id)&&s.kills.reduce((n,o)=>n+(a.kills[o]??0),0)>=Fu).map(s=>s.id);return t.length&&jE(t),t}", "function oC(a=wa()){const e=Jv(),t=Object.values(_a).filter(s=>!e.has(s.id)).map(s=>s.id);return t.length&&jE(t),t}"]]}});

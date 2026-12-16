@@ -100,9 +100,9 @@
       if (listQ) files = listQ.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
       else {
         try {
-          var man = JSON.parse(get(base + "mods/manifest.json"));
+          var man = JSON.parse(get(base + "mods/manifest.json?v="+Date.now()));
           files = Array.isArray(man) ? man : (man.mods || []);
-        } catch (e) { S.push({ file: "mods/manifest.json", id: "manifest", name: "清單", state: "failed", stage: "讀取清單", error: msg(e) + "（沒有 MOD 可載入）" }); }
+        } catch (e) { S.push({ file: "mods/manifest.json?v="+Date.now(), id: "manifest", name: "清單", state: "failed", stage: "讀取清單", error: msg(e) + "（沒有 MOD 可載入）" }); }
       }
     }
     var offList = (qs("nomod") || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
@@ -114,7 +114,7 @@
       S.push(st);
       if (offList.indexOf(st.id) >= 0 || offList.indexOf(f) >= 0) { st.error = "網址 nomod 指定關閉"; return; }
       try {
-        var code = get(new URL("mods/" + f, base).href);
+        var code = get(new URL("mods/" + f, base).href + "?v=" + Date.now());
         pending = null;
         try { (0, eval)(code + "\n//# sourceURL=" + new URL("mods/" + f, base).href); }
         catch (e) { throw new Error("檔案本身有錯誤：" + msg(e)); }

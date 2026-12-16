@@ -131,8 +131,7 @@
     var mainUrl = null, dir = null, tagInfo = null;
     function findMain() {
       var tags = html.match(/<script\b[^>]*\btype=["']module["'][^>]*>\s*<\/script>/gi) || [];
-      if (tags.length !== 1) throw new Error("index.html 的模組腳本數量不是 1（上游改版？）");
-      var m = /\bsrc=["']([^"']*\/build\/main-[^"']+\.js)["']/.exec(tags[0]);
+      var m=null;for(var i=0;i<tags.length;i++){m=/\bsrc=["']([^"']*\/build\/main-[^"']+\.js)["']/.exec(tags[i]);if(m){tags=[tags[i]];break;}}
       if (!m) throw new Error("找不到遊戲主程式的 script 標籤");
       mainUrl = new URL(m[1], pageUrl).href; dir = new URL("../", mainUrl).href; tagInfo = tags[0];
     }

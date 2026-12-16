@@ -1,0 +1,2 @@
+/* 全地圖開放+團隊副本單人 MOD。關閉：?nomod=maps */
+ROMODS.register({"id": "maps", "name": "全地圖開放+副本單人", "version": "1", "data": {"main": [["return{needMvp:i,mvpOk:r,gsOk:l,jobOk:c,unlocked:r&&l&&c,cleared:Xm(n,s.mvp.id),storyOk:u,closed:h}", "return{needMvp:i,mvpOk:!0,gsOk:!0,jobOk:!0,unlocked:!0,cleared:Xm(n,s.mvp.id),storyOk:!0,closed:!1}"], ["if(depart&&open){", "if(depart){close();return go(a,ANT_NEST_STAGE);}if(depart&&open){"]]}});

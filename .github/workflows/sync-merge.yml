@@ -66,12 +66,12 @@ jobs:
           let mText=indent?JSON.stringify(merged,null,indent):JSON.stringify(merged);
           if(theirsText.endsWith('\n'))mText+='\n';
           fs.writeFileSync(P+'manifest.json',mText);
-          console.log('merged manifest bytes',mText.length,'sha256',sha(mText),'contains sm008',mText.includes('sm008'),'contains xmas',mText.toLowerCase().includes('xmas'));
+          if(!mText.includes('sm008_pet')||!mText.toLowerCase().includes('xmas')){console.error('Merged manifest missing sm008_pet or xmas; abort');process.exit(1)}console.log('merged manifest bytes',mText.length,'contains sm008_pet and xmas');
           const sBase=JSON.parse(data['startup-packs.json'][1]),sOurs=JSON.parse(data['startup-packs.json'][2]),sTheirs=JSON.parse(data['startup-packs.json'][3]);
-          const sMerged=merge3(sBase,sOurs,sTheirs);
-          const theirsHashMatch=sha(data['manifest.json'][3])===sTheirs.manifestHash;
+          const sMerged=merge3(sBase,{...sOurs,manifestHash:sBase.manifestHash},sTheirs);
+          const theirsHashMatch=sha(JSON.stringify(mTheirs))===sTheirs.manifestHash;
           if(!theirsHashMatch){console.error('manifestHash is not sha256 of manifest file bytes; abort');process.exit(1)}
-          sMerged.manifestHash=sha(mText);
+          sMerged.manifestHash=sha(JSON.stringify(merged));
           const sTheirsText=data['startup-packs.json'][3].toString();
           const sIndent=/^\{\n( +)/.test(sTheirsText)?sTheirsText.match(/^\{\n( +)/)[1].length:2;
           let sText=JSON.stringify(sMerged,null,sIndent);if(sTheirsText.endsWith('\n'))sText+='\n';

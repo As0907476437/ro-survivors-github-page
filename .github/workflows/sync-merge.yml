@@ -1,0 +1,89 @@
+name: Sync Merge Temp
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [diagnose, merge]
+        default: diagnose
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Diagnose or merge upstream
+        env:
+          MODE: "${{ inputs.mode }}"
+        run: |
+          set -x
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/Unknown-ai-game/ro-survivors-github-page.git
+          git fetch upstream main
+          git log -1 --oneline HEAD
+          git log -1 --oneline upstream/main
+          git merge --no-commit --no-ff upstream/main || true
+          echo "=== CONFLICTS ==="
+          git diff --name-only --diff-filter=U
+          echo "=== STATUS ==="
+          git status --short | head -n 100
+          node <<'NODE'
+          const fs=require('fs'),crypto=require('crypto'),cp=require('child_process');
+          const P='ro-survivors-frontend-2026-12-02/assets/';
+          const FILES=['manifest.json','startup-packs.json'];
+          const conflicts=cp.execFileSync('git',['diff','--name-only','--diff-filter=U'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+          console.log('conflicts=',conflicts);
+          function stage(n,f){try{return cp.execFileSync('git',['show',`:${n}:${P}${f}`],{maxBuffer:1e9})}catch(e){return null}}
+          function sha(b){return crypto.createHash('sha256').update(b).digest('hex')}
+          function eq(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+          function short(v){let s=JSON.stringify(v);return s&&s.length>160?s.slice(0,160)+'...':s}
+          function diff(a,b,p,out){if(eq(a,b)||out.length>=80)return;if(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))diff(a[k],b[k],p+'/'+k,out)}else out.push(p+': '+short(a)+' -> '+short(b))}
+          function describe(label,v){if(Array.isArray(v))console.log(label,'array len',v.length,'first',short(v[0]));else if(v&&typeof v==='object'){console.log(label,'object keys',Object.keys(v));for(const k of Object.keys(v)){const x=v[k];console.log(' ',k,Array.isArray(x)?'array len '+x.length:typeof x,Array.isArray(x)?short(x[0]):short(x))}}else console.log(label,short(v))}
+          const data={};
+          for(const f of FILES){data[f]={};for(const n of [1,2,3]){const b=stage(n,f);data[f][n]=b;console.log(f,'stage',n,b?b.length+' bytes sha256='+sha(b):'MISSING');if(b){try{describe(f+' stage'+n,JSON.parse(b.toString()))}catch(e){console.log(' parse error',e.message)}}}}
+          for(const f of FILES){for(const [label,n] of [['base->ours',2],['base->theirs',3]]){const out=[];try{diff(JSON.parse(data[f][1]),JSON.parse(data[f][n]),'',out)}catch(e){out.push('diff error '+e.message)}console.log('=== DIFF',f,label,'paths',out.length,'===');out.forEach(s=>console.log(s))}}
+          for(const n of [1,2,3]){const m=data['manifest.json'][n],s=data['startup-packs.json'][n];if(!m||!s)continue;const sp=JSON.parse(s.toString()),mp=JSON.parse(m.toString());console.log('stage',n,'startup.manifestHash=',sp.manifestHash);const cands={fileBytes:sha(m),trimmed:sha(m.toString().trim()),stringify:sha(JSON.stringify(mp)),stringify2:sha(JSON.stringify(mp,null,2)),stringify2nl:sha(JSON.stringify(mp,null,2)+'\n')};console.log(' hash candidates',cands,'match=',Object.keys(cands).filter(k=>cands[k]===sp.manifestHash))}
+          console.log('startup ours=',data['startup-packs.json'][2]?.toString());
+          console.log('startup theirs=',data['startup-packs.json'][3]?.toString());
+          if(process.env.MODE!=='merge'){console.log('DIAGNOSE ONLY, no push');process.exit(0)}
+          const allowed=FILES.map(f=>P+f);
+          if(conflicts.some(c=>!allowed.includes(c))){console.error('Unexpected conflicts, abort');process.exit(1)}
+          function merge3(base,ours,theirs){
+            if(eq(ours,base))return theirs;
+            if(eq(theirs,base))return ours;
+            if(eq(ours,theirs))return ours;
+            if(base&&ours&&theirs&&typeof base==='object'&&typeof ours==='object'&&typeof theirs==='object'&&!Array.isArray(base)&&!Array.isArray(ours)&&!Array.isArray(theirs)){
+              const out={};for(const k of new Set([...Object.keys(theirs),...Object.keys(ours),...Object.keys(base)])){if(!(k in ours)&&k in base)continue;out[k]=merge3(base[k],ours[k],theirs[k])}return out}
+            console.error('Unresolvable value conflict',short(base),short(ours),short(theirs));process.exit(1)}
+          const mBase=JSON.parse(data['manifest.json'][1]),mOurs=JSON.parse(data['manifest.json'][2]),mTheirs=JSON.parse(data['manifest.json'][3]);
+          const merged=merge3(mBase,mOurs,mTheirs);
+          const theirsText=data['manifest.json'][3].toString();
+          const indent=/^\{\n( +)/.test(theirsText)?theirsText.match(/^\{\n( +)/)[1].length:0;
+          let mText=indent?JSON.stringify(merged,null,indent):JSON.stringify(merged);
+          if(theirsText.endsWith('\n'))mText+='\n';
+          fs.writeFileSync(P+'manifest.json',mText);
+          console.log('merged manifest bytes',mText.length,'sha256',sha(mText),'contains sm008',mText.includes('sm008'),'contains xmas',mText.toLowerCase().includes('xmas'));
+          const sBase=JSON.parse(data['startup-packs.json'][1]),sOurs=JSON.parse(data['startup-packs.json'][2]),sTheirs=JSON.parse(data['startup-packs.json'][3]);
+          const sMerged=merge3(sBase,sOurs,sTheirs);
+          const theirsHashMatch=sha(data['manifest.json'][3])===sTheirs.manifestHash;
+          if(!theirsHashMatch){console.error('manifestHash is not sha256 of manifest file bytes; abort');process.exit(1)}
+          sMerged.manifestHash=sha(mText);
+          const sTheirsText=data['startup-packs.json'][3].toString();
+          const sIndent=/^\{\n( +)/.test(sTheirsText)?sTheirsText.match(/^\{\n( +)/)[1].length:2;
+          let sText=JSON.stringify(sMerged,null,sIndent);if(sTheirsText.endsWith('\n'))sText+='\n';
+          fs.writeFileSync(P+'startup-packs.json',sText);
+          console.log('merged startup-packs',sText);
+          NODE
+          if [ "$MODE" = "merge" ]; then
+            git add -A
+            git status --short | head -n 100
+            git commit -m "Merge upstream 2.3.0 (preserve MOD)"
+            git push origin HEAD:main
+          else
+            git merge --abort || true
+            echo "Diagnose done, nothing pushed"
+          fi

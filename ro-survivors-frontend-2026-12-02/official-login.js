@@ -27,7 +27,7 @@ function showStandaloneGuide() {
   // redirect page at the repo root (opens the in-app Safari view, which
   // then loads the game outside this web app), and copy-link as fallback.
   const gameUrl = location.origin + location.pathname;
-  const relayUrl = new URL("../open-mod.html", location.href).href;
+  const relayUrl = new URL("open-mod.html", location.href).href;
   const btn = "display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border:0;border-radius:10px;font-size:16px;text-decoration:none;margin-top:10px";
   box.innerHTML = '<div style="background:#fff;color:#222;max-width:320px;margin:16px;padding:20px;border-radius:14px;font-size:16px;line-height:1.6">'
     + '<b>主畫面版無法開啟登入視窗</b><br>請改用 Safari 開啟遊戲登入。先點藍色按鈕；沒反應就點「開啟遊戲（備用）」，再不行就複製連結貼到 Safari。<br>'

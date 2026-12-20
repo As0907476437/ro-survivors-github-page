@@ -12,7 +12,31 @@ function forget(approval) {
 
 // The fork receives one game-only port, scoped to this tab. The two official
 // documents negotiate their own private channel without passing it through us.
+
+function isStandalone() {
+  return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+function showStandaloneGuide() {
+  document.getElementById("ro-standalone-login-guide")?.remove();
+  const box = document.createElement("div");
+  box.id = "ro-standalone-login-guide";
+  box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)";
+  box.innerHTML = '<div style="background:#fff;color:#222;max-width:320px;margin:16px;padding:20px;border-radius:14px;font-size:16px;line-height:1.6">'
+    + '<b>主畫面版無法開啟登入視窗</b><br>請改用 Safari 開啟遊戲登入，或刪除主畫面圖示後重新加入（加入時關閉「以網頁 App 開啟」）。<br><br>'
+    + '<a href="' + location.href + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#3b6fd4;color:#fff;padding:12px;border-radius:10px;text-decoration:none">用 Safari 開啟遊戲</a>'
+    + '<button type="button" style="display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#eee;font-size:16px">關閉</button></div>';
+  box.querySelector("button").onclick = () => box.remove();
+  document.body.append(box);
+}
+
 function authorize(approval) {
+  // iOS standalone: window.open may return a window yet the official
+  // authorize page cannot reach the bridge frame, ending in the generic
+  // unavailable error. Detect standalone up front and guide instead.
+  if (!approval && isStandalone()) {
+    showStandaloneGuide();
+    return Promise.reject(Object.assign(new Error("blocked"), {code:"official_blocked"}));
+  }
   const state = crypto.randomUUID();
   // Moving an iframe between dialogs reloads it and destroys its credentials.
   // Use a single modal for the lifetime of the official document.
@@ -76,21 +100,7 @@ function authorize(approval) {
       resolve({dialog, frame, port:event.ports[0], id, approval:event.data.approval});
     }
     if (!popup && !approval) {
-      // iOS home-screen (standalone) web apps cannot open the official
-      // login popup: window.open returns null there, and a same-page
-      // redirect cannot come back because the official page needs the
-      // opener plus the bridge frame above. Point the player at Safari,
-      // where the popup flow works, instead of failing silently.
-      if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
-        const box = document.createElement("div");
-        box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)";
-        box.innerHTML = '<div style="background:#fff;color:#222;max-width:320px;margin:16px;padding:20px;border-radius:14px;font-size:16px;line-height:1.6">'
-          + '<b>主畫面版無法開啟登入視窗</b><br>請改用 Safari 開啟遊戲登入，或刪除主畫面圖示後重新加入（加入時關閉「以網頁 App 開啟」）。<br><br>'
-          + '<a href="' + location.href + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#3b6fd4;color:#fff;padding:12px;border-radius:10px;text-decoration:none">用 Safari 開啟遊戲</a>'
-          + '<button type="button" style="display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#eee;font-size:16px">關閉</button></div>';
-        box.querySelector("button").onclick = () => box.remove();
-        document.body.append(box);
-      }
+      if (isStandalone()) showStandaloneGuide();
       return cancel("blocked");
     }
     window.addEventListener("message", receive);

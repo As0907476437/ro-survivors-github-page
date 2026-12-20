@@ -181,6 +181,7 @@
         var map = { imports: {} }, n = 0;
         if (W.mainChanged) { map.imports[mainUrl] = blob(rewrite(W.main, mainUrl)); n++; }
         Object.keys(W.files).forEach(function (k) { if (W.files[k].changed) { var u = dir + k; map.imports[u] = blob(rewrite(W.files[k].code, u)); n++; } });
+        map.imports[dir + "official-login.js"] = dir + "official-login.js?v=" + Date.now(); n++;
         var css = W.css.join("\n");
         var js = W.js.map(function (x) {
           return "<script>try{" + x.js.replace(/<\/script/gi, "<\\/script") + "\n}catch(e){(window.ROMODS=window.ROMODS||{}).runtimeError&&ROMODS.runtimeError(" + JSON.stringify(x.id) + ",e);console.error('[MOD " + x.id + "] 執行錯誤',e)}<\/script>";
@@ -192,6 +193,11 @@
         out = W.html.slice(0, cut) + inject + entry + W.html.slice(cut + tagInfo.length);
       }
     }
+    // iOS standalone breaks the official login popup, so the home-screen
+    // icon must open in Safari: strip web-app manifest/capable tags that
+    // the upstream index.html carries.
+    out = out.replace(/<link\b[^>]*\brel=["']manifest["'][^>]*>/gi, "")
+             .replace(/<meta\b[^>]*\bname=["'](?:mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style)["'][^>]*>/gi, "");
     // 把報告面板加在頁面最後（</body> 前）
     var rep = reportScript(), bi = out.lastIndexOf("</body>");
     out = bi >= 0 ? out.slice(0, bi) + rep + out.slice(bi) : out + rep;

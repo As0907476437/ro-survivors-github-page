@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- No web app manifest on purpose: iOS home-screen standalone mode breaks the official login popup, so the home-screen icon must open in Safari. -->
 <title>RO Survivors（MOD 載入器）</title>
-<script src="./modloader2.js?v=3"></script>
+<script>
+// Optional fullscreen guest entry (?full=1): standalone home-screen app.
+// Official login cannot work in standalone, so default stays Safari.
+if (new URLSearchParams(location.search).has("full")) {
+  document.write('<link rel="manifest" href="./mod-full-manifest.json">'
+    + '<meta name="mobile-web-app-capable" content="yes">'
+    + '<meta name="apple-mobile-web-app-capable" content="yes">'
+    + '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+    + '<meta name="apple-mobile-web-app-title" content="RO MOD 全螢幕">');
+}
+</script>
+<script src="./modloader2.js?v=4"></script>
 </head>
 <body></body>
 </html>

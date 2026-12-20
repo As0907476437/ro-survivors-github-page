@@ -196,8 +196,16 @@
     // iOS standalone breaks the official login popup, so the home-screen
     // icon must open in Safari: strip web-app manifest/capable tags that
     // the upstream index.html carries.
-    out = out.replace(/<link\b[^>]*\brel=["']manifest["'][^>]*>/gi, "")
-             .replace(/<meta\b[^>]*\bname=["'](?:mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style)["'][^>]*>/gi, "");
+    if (new URLSearchParams(location.search).has("full")) {
+      // Fullscreen guest entry: point the manifest at our standalone one.
+      out = out.replace(/<link\b[^>]*\brel=["']manifest["'][^>]*>/gi,
+        '<link rel="manifest" href="./mod-full-manifest.json">'
+        + '<meta name="apple-mobile-web-app-capable" content="yes">'
+        + '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">');
+    } else {
+      out = out.replace(/<link\b[^>]*\brel=["']manifest["'][^>]*>/gi, "")
+               .replace(/<meta\b[^>]*\bname=["'](?:mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style)["'][^>]*>/gi, "");
+    }
     // 把報告面板加在頁面最後（</body> 前）
     var rep = reportScript(), bi = out.lastIndexOf("</body>");
     out = bi >= 0 ? out.slice(0, bi) + rep + out.slice(bi) : out + rep;

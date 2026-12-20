@@ -13,52 +13,10 @@ function forget(approval) {
 // The fork receives one game-only port, scoped to this tab. The two official
 // documents negotiate their own private channel without passing it through us.
 
-function isStandalone() {
-  return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-}
-function showStandaloneGuide() {
-  document.getElementById("ro-standalone-login-guide")?.remove();
-  const box = document.createElement("div");
-  box.id = "ro-standalone-login-guide";
-  box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)";
-  // Same-scope links are captured back into the standalone web app, so the
-  // old plain link did nothing. Escape routes, best first: the x-safari-
-  // scheme (real Safari, works on many iOS versions), an out-of-scope
-  // redirect page at the repo root (opens the in-app Safari view, which
-  // then loads the game outside this web app), and copy-link as fallback.
-  const gameUrl = location.origin + location.pathname;
-  const btn = "display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border:0;border-radius:10px;font-size:16px;text-decoration:none;margin-top:10px";
-  box.innerHTML = '<div style="background:#fff;color:#222;max-width:320px;margin:16px;padding:20px;border-radius:14px;font-size:16px;line-height:1.6">'
-    + '<b>主畫面版無法開啟登入視窗</b><br>請改用 Safari 開啟遊戲登入。先點藍色按鈕；沒反應就點「複製連結」，貼到 Safari 開啟。<br>'
-    + '<a href="x-safari-' + gameUrl + '" style="' + btn + ';background:#3b6fd4;color:#fff">用 Safari 開啟遊戲</a>'
-    + '<button type="button" data-copy style="' + btn + ';background:#eee;color:#222">複製連結</button>'
-    + '<div data-note style="font-size:13px;color:#666;word-break:break-all;margin-top:8px">' + gameUrl + '</div>'
-    + '<button type="button" data-close style="' + btn + ';background:#fff;color:#666">關閉</button></div>';
-  box.querySelector("[data-close]").onclick = () => box.remove();
-  box.querySelector("[data-copy]").onclick = async event => {
-    const note = box.querySelector("[data-note]");
-    try {
-      await navigator.clipboard.writeText(gameUrl);
-    } catch {
-      const area = document.createElement("textarea");
-      area.value = gameUrl;
-      document.body.append(area);
-      area.select();
-      document.execCommand("copy");
-      area.remove();
-    }
-    event.target.textContent = "已複製，去 Safari 貼上";
-    note.textContent = "已複製：" + gameUrl;
-  };
-  document.body.append(box);
-}
-
 function authorize(approval) {
-  // iOS standalone: window.open may return a window yet the official
-  // authorize page cannot reach the bridge frame, ending in the generic
-  // unavailable error. Detect standalone up front and guide instead.
-  if (!approval && isStandalone()) {
-    showStandaloneGuide();
+  // iOS standalone cannot open the authorize popup; fail quietly with the
+  // game's own error message instead of showing a guide dialog.
+  if (!approval && (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true)) {
     return Promise.reject(Object.assign(new Error("blocked"), {code:"official_blocked"}));
   }
   const state = crypto.randomUUID();
@@ -123,10 +81,7 @@ function authorize(approval) {
       cleanup();
       resolve({dialog, frame, port:event.ports[0], id, approval:event.data.approval});
     }
-    if (!popup && !approval) {
-      if (isStandalone()) showStandaloneGuide();
-      return cancel("blocked");
-    }
+    if (!popup && !approval) return cancel("blocked");
     window.addEventListener("message", receive);
     frame.onload = () => frame.contentWindow.postMessage(
       approval ? {type:"resume", state, approval} : {type:"attach", state}, officialSite);

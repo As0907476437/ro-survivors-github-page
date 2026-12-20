@@ -14,9 +14,8 @@ function forget(approval) {
 // documents negotiate their own private channel without passing it through us.
 
 function authorize(approval) {
-  // iOS standalone blocks window.open popups, but a real tapped link can
-  // still leave the web app (the register link does). Offer that link and
-  // keep waiting for the bridge grant in case the opener chain survives.
+  // iOS standalone cannot open the official login popup; report blocked
+  // immediately (red hint) instead of showing a dialog.
   const standalone = !approval &&
     (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true);
   const state = crypto.randomUUID();
@@ -31,34 +30,12 @@ function authorize(approval) {
   frame.src = officialSite + "/authorize.html#bridge/" + state;
   dialog.append(frame);
   document.body.append(dialog);
-  let popup, linkBox;
+  let popup;
   if (!approval) {
     let index = 0;
     while (index < window.length && window[index] !== frame.contentWindow) index++;
     const loginUrl = officialSite + "/authorize.html#login/" + state + "/" + index;
-    if (standalone) {
-      linkBox = document.createElement("div");
-      linkBox.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;" +
-        "align-items:center;justify-content:center;background:rgba(0,0,0,.45)";
-      const card = document.createElement("div");
-      card.style.cssText = "background:#fff;color:#123;border-radius:16px;padding:24px;" +
-        "width:min(86vw,360px);text-align:center;font-size:17px;line-height:1.6";
-      card.textContent = "點下面按鈕開啟官方登入頁，登入同意後回到遊戲。";
-      const link = document.createElement("a");
-      link.href = loginUrl;
-      link.target = "_blank";
-      link.textContent = "開啟官方登入";
-      link.style.cssText = "display:block;margin:18px 0 10px;padding:14px;border-radius:12px;" +
-        "background:#2b5cab;color:#fff;text-decoration:none;font-weight:700";
-      const close = document.createElement("button");
-      close.type = "button";
-      close.textContent = "取消";
-      close.style.cssText = "border:0;background:none;color:#2b5cab;font-size:16px;padding:8px";
-      close.onclick = () => linkBox.dispatchEvent(new Event("cancel-login"));
-      card.append(link, close);
-      linkBox.append(card);
-      document.body.append(linkBox);
-    } else {
+    if (!standalone) {
       try {
         popup = window.open(loginUrl, "_blank", "popup,width=500,height=760");
       } catch {
@@ -73,11 +50,10 @@ function authorize(approval) {
     const watch = popup && setInterval(() => {
       if (popup?.closed) closing ??= setTimeout(() => cancel("cancelled"), 1000);
     }, 500);
-    const timeout = (popup || standalone) && setTimeout(() => cancel("timeout"), 5 * 60 * 1000);
+    const timeout = popup && setTimeout(() => cancel("timeout"), 5 * 60 * 1000);
     const startup = setTimeout(() => cancel("unavailable"),
-      approval ? 10000 : standalone ? 5 * 60 * 1000 : 20000);
+      approval ? 10000 : 20000);
     function cleanup() {
-      linkBox?.remove();
       clearInterval(watch);
       clearTimeout(closing);
       clearTimeout(startup);
@@ -88,7 +64,6 @@ function authorize(approval) {
     function cancel(reason) {
       cleanup();
       dialog.remove();
-      linkBox?.remove();
       popup?.close();
       reject(Object.assign(new Error(reason), {code:"official_" + reason}));
     }
@@ -102,14 +77,13 @@ function authorize(approval) {
         return resolve(null);
       }
       if (type === "unavailable") return cancel("unavailable");
-      if (type === "ready" && (popup || standalone)) clearTimeout(startup);
+      if (type === "ready" && popup) clearTimeout(startup);
       if (type === "cancelled") return cancel("cancelled");
       if (type !== "authorized" || !event.ports[0] || typeof id !== "string") return;
       cleanup();
       resolve({dialog, frame, port:event.ports[0], id, approval:event.data.approval});
     }
-    if (!popup && !standalone && !approval) return cancel("blocked");
-    linkBox?.addEventListener("cancel-login", () => cancel("cancelled"));
+    if (!popup && !approval) return cancel("blocked");
     window.addEventListener("message", receive);
     frame.onload = () => frame.contentWindow.postMessage(
       approval ? {type:"resume", state, approval} : {type:"attach", state}, officialSite);

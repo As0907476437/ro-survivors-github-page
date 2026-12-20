@@ -21,11 +21,37 @@ function showStandaloneGuide() {
   const box = document.createElement("div");
   box.id = "ro-standalone-login-guide";
   box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)";
+  // Same-scope links are captured back into the standalone web app, so the
+  // old plain link did nothing. Escape routes, best first: the x-safari-
+  // scheme (real Safari, works on many iOS versions), an out-of-scope
+  // redirect page at the repo root (opens the in-app Safari view, which
+  // then loads the game outside this web app), and copy-link as fallback.
+  const gameUrl = location.origin + location.pathname;
+  const relayUrl = new URL("../open-mod.html", location.href).href;
+  const btn = "display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border:0;border-radius:10px;font-size:16px;text-decoration:none;margin-top:10px";
   box.innerHTML = '<div style="background:#fff;color:#222;max-width:320px;margin:16px;padding:20px;border-radius:14px;font-size:16px;line-height:1.6">'
-    + '<b>主畫面版無法開啟登入視窗</b><br>請改用 Safari 開啟遊戲登入，或刪除主畫面圖示後重新加入（加入時關閉「以網頁 App 開啟」）。<br><br>'
-    + '<a href="' + location.href + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#3b6fd4;color:#fff;padding:12px;border-radius:10px;text-decoration:none">用 Safari 開啟遊戲</a>'
-    + '<button type="button" style="display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#eee;font-size:16px">關閉</button></div>';
-  box.querySelector("button").onclick = () => box.remove();
+    + '<b>主畫面版無法開啟登入視窗</b><br>請改用 Safari 開啟遊戲登入。先點藍色按鈕；沒反應就點「開啟遊戲（備用）」，再不行就複製連結貼到 Safari。<br>'
+    + '<a href="x-safari-' + gameUrl + '" style="' + btn + ';background:#3b6fd4;color:#fff">用 Safari 開啟遊戲</a>'
+    + '<a href="' + relayUrl + '" target="_blank" rel="noopener" style="' + btn + ';background:#e8eefb;color:#2456a6">開啟遊戲（備用）</a>'
+    + '<button type="button" data-copy style="' + btn + ';background:#eee;color:#222">複製連結</button>'
+    + '<div data-note style="font-size:13px;color:#666;word-break:break-all;margin-top:8px">' + gameUrl + '</div>'
+    + '<button type="button" data-close style="' + btn + ';background:#fff;color:#666">關閉</button></div>';
+  box.querySelector("[data-close]").onclick = () => box.remove();
+  box.querySelector("[data-copy]").onclick = async event => {
+    const note = box.querySelector("[data-note]");
+    try {
+      await navigator.clipboard.writeText(gameUrl);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = gameUrl;
+      document.body.append(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    event.target.textContent = "已複製，去 Safari 貼上";
+    note.textContent = "已複製：" + gameUrl;
+  };
   document.body.append(box);
 }
 
